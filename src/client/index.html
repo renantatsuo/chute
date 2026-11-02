@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>chute</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="bar">
+      <a class="brand" href="/">chute<span>unofficial kick viewer</span></a>
+      <form id="search" class="search">
+        <input id="handle" name="handle" placeholder="channel handle" autocomplete="off" spellcheck="false" required />
+        <button type="submit">Watch</button>
+      </form>
+    </header>
+
+    <main>
+      <div class="stage">
+        <video id="player" controls playsinline muted></video>
+        <div id="overlay" class="overlay" hidden></div>
+      </div>
+
+      <section id="info" class="info" hidden>
+        <img id="avatar" class="avatar" alt="" />
+        <div class="meta">
+          <h1 id="title"></h1>
+          <p>
+            <strong id="username"></strong>
+            <span id="category" class="pill" hidden></span>
+            <span id="live" class="pill live" hidden></span>
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <script type="module" src="./app.ts"></script>
+  </body>
+</html>
