@@ -1,0 +1,142 @@
+/*
+ * Designed for a 1920×1080 TV viewport. Tizen 4 (2018) ships Chromium 56, so this avoids
+ * CSS grid, flex `gap`, `inset` and `aspect-ratio`.
+ */
+:root {
+  --bg: #0b0d0c;
+  --panel: #151917;
+  --line: #242a27;
+  --text: #e8ece9;
+  --muted: #8a948e;
+  --accent: #53fc18;
+  --live: #ff3b3b;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+::-webkit-scrollbar { display: none; }
+
+html, body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "SamsungOne", "Samsung Sans", system-ui, sans-serif;
+  font-size: 24px;
+}
+
+/* ── Home ─────────────────────────────────────────────────────────────── */
+
+.home { padding: 54px 96px 80px; } /* stay inside the TV safe area */
+
+.top { display: flex; align-items: center; justify-content: space-between; }
+.brand { color: var(--accent); font-size: 52px; font-weight: 800; letter-spacing: -0.02em; }
+.brand span { margin-left: 16px; color: var(--muted); font-size: 22px; font-weight: 500; letter-spacing: 0; }
+
+.search input {
+  width: 620px;
+  height: 72px;
+  padding: 0 28px;
+  border: 3px solid var(--line);
+  border-radius: 36px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  font-size: 28px;
+  outline: none;
+}
+.search input:focus { border-color: var(--accent); }
+.search input:not([readonly]) { background: #1f2622; }
+
+.hints { margin: 18px 0 0; color: var(--muted); font-size: 20px; }
+
+h2 { margin: 44px 0 20px; font-size: 32px; font-weight: 700; }
+.home-status { margin: -8px 0 20px; color: var(--muted); }
+.home-status:empty { display: none; }
+
+.row { display: flex; flex-wrap: wrap; margin-right: -28px; }
+
+.card {
+  width: 400px;
+  margin: 0 28px 32px 0;
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  background: var(--panel);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  overflow: hidden;
+  outline: none;
+  transition: transform 0.12s ease-out, box-shadow 0.12s ease-out;
+}
+.card:focus { transform: scale(1.06); box-shadow: 0 0 0 5px var(--accent), 0 16px 40px #000c; }
+
+.thumb {
+  position: relative;
+  padding-top: 56.25%; /* 16:9 */
+  background: #000 center / cover no-repeat;
+}
+.card.offline .thumb { opacity: 0.35; }
+
+.badge {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  padding: 4px 12px;
+  border-radius: 8px;
+  background: var(--live);
+  color: #fff;
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.card-body { display: flex; align-items: flex-start; padding: 16px 18px 20px; }
+.card-text { min-width: 0; }
+.card-text span, .card-text strong { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card-text strong { font-size: 24px; }
+.card-text span { color: var(--muted); font-size: 20px; margin-top: 4px; }
+.card-text .title { color: var(--text); }
+
+.avatar {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  margin-right: 16px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--line);
+}
+
+/* ── Watch ────────────────────────────────────────────────────────────── */
+
+.watch { position: fixed; top: 0; right: 0; bottom: 0; left: 0; background: #000; }
+.watch video { width: 100%; height: 100%; display: block; background: #000; }
+
+.status {
+  position: absolute;
+  top: 0; right: 0; bottom: 0; left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 96px;
+  background: #000 center / cover no-repeat;
+  color: var(--text);
+  font-size: 40px;
+  text-align: center;
+}
+
+.info {
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  display: flex;
+  align-items: center;
+  padding: 120px 96px 60px;
+  background: linear-gradient(transparent, #000e);
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.info.visible { opacity: 1; }
+.info .avatar { width: 96px; height: 96px; margin-right: 28px; }
+.info strong { color: var(--accent); font-size: 28px; }
+.info h1 { margin: 6px 0; font-size: 40px; font-weight: 700; }
+.info p { margin: 0; color: var(--muted); font-size: 26px; }

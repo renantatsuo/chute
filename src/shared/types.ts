@@ -14,8 +14,19 @@ export type LiveStream = {
   category: string | null;
 };
 
+/** A channel from the "live now" listing (`/api/live`) — always streaming. */
+export type LiveChannel = Pick<Channel, "slug" | "username" | "avatarUrl"> & {
+  stream: LiveStream;
+  /** Only the listing has working thumbnails; the channel endpoint's are 403/missing. */
+  thumbnailUrl: string | null;
+};
+
 export type ChannelError = "not_found" | "upstream_error";
 
 export type ChannelResult =
   | { ok: true; channel: Channel }
   | { ok: false; error: ChannelError };
+
+export type LiveResult =
+  | { ok: true; channels: LiveChannel[] }
+  | { ok: false; error: "upstream_error" };

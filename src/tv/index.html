@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=1920" />
+    <title>chute</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <section id="home" class="home">
+      <header class="top">
+        <div class="brand">chute<span>unofficial kick viewer</span></div>
+        <form id="search" class="search">
+          <input
+            id="handle"
+            class="focusable"
+            data-key="search"
+            placeholder="Search a channel…"
+            autocomplete="off"
+            autocapitalize="off"
+            spellcheck="false"
+            readonly
+          />
+        </form>
+      </header>
+      <p class="hints">OK watch · Back exit · Red remove from your channels · CH ▲▼ switch while watching</p>
+
+      <h2 id="saved-title" hidden>Your channels</h2>
+      <div id="saved" class="row"></div>
+
+      <h2>Live now</h2>
+      <p id="home-status" class="home-status">Loading…</p>
+      <div id="live" class="row"></div>
+    </section>
+
+    <section id="watch" class="watch" hidden>
+      <video id="player" playsinline></video>
+      <div id="status" class="status" hidden></div>
+      <div id="info" class="info">
+        <img id="avatar" class="avatar" alt="" />
+        <div>
+          <strong id="username"></strong>
+          <h1 id="title"></h1>
+          <p id="meta"></p>
+        </div>
+      </div>
+    </section>
+
+    <script type="module" src="./app.ts"></script>
+  </body>
+</html>

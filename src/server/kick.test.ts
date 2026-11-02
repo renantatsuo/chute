@@ -1,92 +1,33 @@
 import { describe, expect, test } from "bun:test";
-import { fetchChannel, fetchMasterPlaylist, isValidHandle, toChannel, type KickChannel } from "./kick";
+import { fakeFetch } from "../shared/fake-fetch";
+import { kickChannel as raw, kickLive as live, kickLivestream, livestreamsBody } from "../shared/fixtures";
+import { fetchChannel, fetchLive, fetchMasterPlaylist } from "./kick";
 
-const live = {
-  is_live: true,
-  session_title: "hello",
-  viewer_count: 1234,
-  start_time: "2026-11-02 10:00:00",
-  categories: [{ name: "Just Chatting" }],
-};
-
-const raw: KickChannel = {
-  slug: "xqc",
-  verified: true,
-  playback_url: "https://example.com/live.m3u8?token=t",
-  user: { username: "xQc", profile_pic: "https://example.com/pic.webp" },
-  livestream: live,
-};
-
-/** Returns the given responses in order, one per call; an Error entry makes that call reject. */
-const fakeFetch = (...responses: (Response | Error)[]): typeof fetch => {
-  let i = 0;
-  return Object.assign(
-    async () => {
-      const res = responses[i++];
-      if (!res || res instanceof Error) throw res ?? new Error("unexpected fetch");
-      return res;
-    },
-    { preconnect: () => undefined },
-  );
-};
-
-describe("isValidHandle", () => {
-  test.each(["xqc", "some_user-1"])("accepts %p", (h) => expect(isValidHandle(h)).toBe(true));
-  test.each(["", "a/b", "../x", "x".repeat(65)])("rejects %p", (h) => expect(isValidHandle(h)).toBe(false));
-});
-
-describe("toChannel", () => {
-  test("maps a live channel", () => {
-    expect(toChannel(raw)).toEqual({
-      slug: "xqc",
-      username: "xQc",
-      avatarUrl: "https://example.com/pic.webp",
-      verified: true,
-      stream: {
-        title: "hello",
-        viewers: 1234,
-        startedAt: "2026-11-02 10:00:00",
-        category: "Just Chatting",
-      },
-    });
-  });
-
-  test("offline when livestream is null", () => {
-    expect(toChannel({ ...raw, livestream: null }).stream).toBeNull();
-  });
-
-  test("offline when playback url is missing", () => {
-    expect(toChannel({ ...raw, playback_url: null }).stream).toBeNull();
-  });
-
-  test("handles missing category and verified", () => {
-    const ch = toChannel({ ...raw, verified: null, livestream: { ...live, categories: [] } });
-    expect(ch.verified).toBe(false);
-    expect(ch.stream?.category).toBeNull();
-  });
-});
+const userAgent = (init?: RequestInit): string | undefined =>
+  (init?.headers as Record<string, string> | undefined)?.["User-Agent"];
 
 describe("fetchChannel", () => {
-  test("ok on 200", async () => {
-    const result = await fetchChannel("xqc", fakeFetch(Response.json(raw)));
+  test("normalizes the channel and sends a browser UA", async () => {
+    const fetcher = fakeFetch(Response.json(raw));
+    const result = await fetchChannel("xqc", fetcher);
     expect(result.ok && result.channel.slug).toBe("xqc");
+    expect(userAgent(fetcher.calls[0]?.init)).toContain("Mozilla/5.0");
   });
 
-  test("not_found on invalid handle without fetching", async () => {
-    expect(await fetchChannel("../etc", fakeFetch(new Error("should not fetch")))).toEqual({
+  test("propagates errors", async () => {
+    expect(await fetchChannel("xqc", fakeFetch(new Response("", { status: 404 })))).toEqual({
       ok: false,
       error: "not_found",
     });
   });
+});
 
-  test.each([
-    ["404", fakeFetch(new Response("", { status: 404 })), "not_found"],
-    ["403", fakeFetch(new Response("", { status: 403 })), "upstream_error"],
-    ["network error", fakeFetch(new Error("boom")), "upstream_error"],
-    ["non-json body", fakeFetch(new Response("<html>")), "upstream_error"],
-    ["unexpected json", fakeFetch(Response.json({})), "upstream_error"],
-  ] as const)("%s → %s", async (_, fetcher, error) => {
-    expect(await fetchChannel("xqc", fetcher)).toEqual({ ok: false, error });
+describe("fetchLive", () => {
+  test("lists live channels with a browser UA", async () => {
+    const fetcher = fakeFetch(Response.json(livestreamsBody(kickLivestream)));
+    const result = await fetchLive("en", fetcher);
+    expect(result.ok && result.channels.map((c) => c.slug)).toEqual(["n3on"]);
+    expect(userAgent(fetcher.calls[0]?.init)).toContain("Mozilla/5.0");
   });
 });
 
