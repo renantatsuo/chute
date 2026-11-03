@@ -65,7 +65,7 @@ body {
   cursor: pointer;
 }
 
-main { max-width: 1280px; margin: 0 auto; padding: 16px; }
+main { max-width: 1680px; margin: 0 auto; padding: 16px; }
 
 .stage {
   position: relative;
@@ -199,3 +199,44 @@ main { max-width: 1280px; margin: 0 auto; padding: 16px; }
 }
 
 .stage:fullscreen { border-radius: 0; }
+
+/* Chat: beside the video on wide screens (stretched to the video column's height), below it otherwise. */
+.layout { display: flex; flex-direction: column; gap: 16px; }
+.watch { min-width: 0; flex: 1; }
+.chat {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 420px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.chat[hidden] { display: none; }
+@media (min-width: 1000px) {
+  .layout { flex-direction: row; align-items: stretch; }
+  /* contain: size keeps the backlog from growing the row; stretch sizes the panel to the video column. */
+  .chat { width: 340px; flex: none; height: auto; contain: size; }
+}
+.chat-head {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+  font-weight: 700;
+  font-size: 14px;
+}
+.chat-status { margin: 0; padding: 8px 12px; color: var(--muted); font-size: 13px; }
+.chat-status[hidden] { display: none; }
+.chat-list { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 0 8px; }
+.msg {
+  margin: 0;
+  padding: 3px 12px;
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.msg b { font-weight: 700; color: var(--accent); }
+.msg.deleted { opacity: 0.4; text-decoration: line-through; }
+.emote { height: 28px; vertical-align: middle; margin: -4px 0; }
+.emote-stack { position: relative; display: inline-block; vertical-align: middle; }
+.emote-stack .emote + .emote { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0; }

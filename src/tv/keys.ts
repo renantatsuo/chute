@@ -1,8 +1,19 @@
 /** Remote-control actions the app understands. */
-export type Action = "up" | "down" | "left" | "right" | "enter" | "back" | "playPause" | "next" | "prev" | "remove";
+export type Action =
+  | "up"
+  | "down"
+  | "left"
+  | "right"
+  | "enter"
+  | "back"
+  | "playPause"
+  | "next"
+  | "prev"
+  | "remove"
+  | "chat";
 
 /** Samsung remote keys that must be registered via `tizen.tvinputdevice.registerKey` to be delivered. */
-export const TIZEN_KEYS = ["MediaPlayPause", "MediaPlay", "MediaPause", "ChannelUp", "ChannelDown", "ColorF0Red"];
+export const TIZEN_KEYS = ["MediaPlayPause", "MediaPlay", "MediaPause", "ChannelUp", "ChannelDown", "ColorF0Red", "ColorF1Green"];
 
 // Tizen key codes, plus desktop-keyboard equivalents for development in a browser.
 const KEYMAP: Record<number, Action> = {
@@ -25,6 +36,8 @@ const KEYMAP: Record<number, Action> = {
   34: "prev", // Page down
   403: "remove", // Red
   46: "remove", // Delete
+  404: "chat", // Green
+  67: "chat", // C
 };
 
 // While typing, only keys that can't be part of text editing are actions.

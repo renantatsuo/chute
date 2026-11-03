@@ -21,6 +21,9 @@ describe("toChannel", () => {
       username: "xQc",
       avatarUrl: "https://example.com/pic.webp",
       verified: true,
+      channelId: 668,
+      userId: 676,
+      chatroomId: 669,
       stream: {
         title: "hello",
         viewers: 1234,
@@ -36,6 +39,10 @@ describe("toChannel", () => {
 
   test("offline when playback url is missing", () => {
     expect(toChannel({ ...raw, playback_url: null }).stream).toBeNull();
+  });
+
+  test("chatroomId is null without a chatroom", () => {
+    expect(toChannel({ ...raw, chatroom: null }).chatroomId).toBeNull();
   });
 
   test("handles missing category and verified", () => {

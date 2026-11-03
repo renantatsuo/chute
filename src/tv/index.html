@@ -23,7 +23,7 @@
           />
         </form>
       </header>
-      <p class="hints">OK watch · Back exit · Red remove from your channels · While watching: ◀ ▶ + OK controls, CH ▲▼ switch channel</p>
+      <p class="hints">OK watch · Back exit · Red remove from your channels · While watching: ◀ ▶ + OK controls, CH ▲▼ switch channel, Green chat</p>
 
       <h2 id="saved-title" hidden>Your channels</h2>
       <div id="saved" class="row"></div>
@@ -36,6 +36,11 @@
     <section id="watch" class="watch" hidden>
       <video id="player" playsinline></video>
       <div id="status" class="status" hidden></div>
+      <aside id="chat" class="chat" hidden>
+        <div class="chat-head">Chat</div>
+        <p id="chat-status" class="chat-status"></p>
+        <div id="chat-list" class="chat-list"></div>
+      </aside>
       <div id="info" class="info">
         <div class="info-main">
           <img id="avatar" class="avatar" alt="" />

@@ -1,6 +1,7 @@
 import index from "../client/index.html";
 import tv from "../tv/index.html";
 import type { ChannelError } from "../shared/types";
+import { createRelay, isKickRealtimeUrl, relayData } from "./chat-relay";
 import { fetchChannel, fetchLive, fetchMasterPlaylist } from "./kick";
 import { logger } from "./logger";
 
@@ -31,6 +32,14 @@ const server = Bun.serve({
         });
       },
     },
+    // Chat websocket relay (see chat-relay.ts): ?upstream=<Kick realtime wss URL>.
+    "/api/chat/socket": (req, server) => {
+      const upstream = new URL(req.url).searchParams.get("upstream");
+      if (!isKickRealtimeUrl(upstream)) return new Response("Bad upstream", { status: 400, headers: API_HEADERS });
+      return server.upgrade(req, { data: relayData(upstream) })
+        ? undefined
+        : new Response("Expected a websocket", { status: 426, headers: API_HEADERS });
+    },
     "/api/live": {
       GET: async (req) => {
         const result = await fetchLive(new URL(req.url).searchParams.get("language"));
@@ -43,6 +52,7 @@ const server = Bun.serve({
     "/": index,
     "/:handle": index,
   },
+  websocket: createRelay(),
   development: process.env.NODE_ENV !== "production" && { hmr: true, console: true },
 });
 

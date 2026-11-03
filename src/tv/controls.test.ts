@@ -36,7 +36,17 @@ describe("controlItems", () => {
     expect(labels({ engine: "native", paused: true })).toEqual(["Play", "Go live"]);
   });
 
-  test("nothing while idle", () => expect(controlItems({ engine: "idle", paused: true })).toEqual([]));
+  test("nothing while idle", () => expect(controlItems({ engine: "idle", paused: true }, true)).toEqual([]));
+
+  test("a chat toggle last, only when the channel has chat", () => {
+    expect(controlItems(HLS, null).map((i) => i.id)).not.toContain("chat");
+    expect(controlItems(HLS, false).at(-1)).toEqual({ id: "chat", label: "Chat: Off" });
+    expect(controlItems({ engine: "native", paused: false }, true).map((i) => i.label)).toEqual([
+      "Pause",
+      "Go live",
+      "Chat: On",
+    ]);
+  });
 });
 
 test("qualityLabel", () => {

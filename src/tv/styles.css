@@ -152,3 +152,46 @@ h2 { margin: 44px 0 20px; font-size: 32px; font-weight: 700; }
   white-space: nowrap;
 }
 .control.focused { border-color: var(--accent); background: #ffffff38; }
+
+/* ── Chat ─────────────────────────────────────────────────────────────── */
+
+/* Side panel; the video, overlay and status make room for it rather than sit under it. */
+.watch.chat-open video { width: calc(100% - 520px); }
+.watch.chat-open .info,
+.watch.chat-open .status { right: 520px; }
+
+.chat {
+  position: absolute;
+  top: 0; right: 0; bottom: 0;
+  width: 520px;
+  display: flex;
+  flex-direction: column;
+  padding: 54px 48px 54px 28px; /* TV safe area on the top, right and bottom edges */
+  background: var(--panel);
+  border-left: 2px solid var(--line);
+}
+.chat-head { flex: none; margin-bottom: 12px; font-size: 28px; font-weight: 700; }
+.chat-status { flex: none; margin: 0 0 12px; color: var(--muted); font-size: 22px; }
+/* Newest at the bottom; older lines are clipped off the top, so nothing ever scrolls. */
+.chat-list {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(transparent, #000 64px); /* fade the clipped top line */
+}
+.msg {
+  flex: none;
+  margin: 0;
+  padding: 5px 0;
+  font-size: 24px;
+  line-height: 1.5;
+  word-wrap: break-word; /* not overflow-wrap: anywhere (Chromium 80) */
+}
+.msg b { color: var(--accent); font-weight: 700; }
+.msg.deleted { opacity: 0.4; text-decoration: line-through; }
+.emote { height: 36px; vertical-align: middle; margin: -6px 0; }
+.emote-stack { position: relative; display: inline-block; vertical-align: middle; }
+.emote-stack .emote + .emote { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0; }

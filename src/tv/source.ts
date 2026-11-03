@@ -1,3 +1,4 @@
+import { browserSocket, chatRelayUrl, type OpenSocket, relayedSocket } from "../shared/chat-client";
 import { fetchKickChannel, fetchLiveChannels, liveUrl, toChannel, type Fetcher } from "../shared/kick";
 import type { Channel, ChannelError, ChannelResult, LiveResult } from "../shared/types";
 
@@ -54,3 +55,11 @@ export const proxySource = (base: string, fetcher: Fetcher): Source => {
 
 export const createSource = (config: SourceConfig, fetcher: Fetcher): Source =>
   config.kind === "direct" ? directSource(fetcher) : proxySource(config.base, fetcher);
+
+/**
+ * How chat websockets connect. Kick's chat server rejects any Origin but kick.com (or none), so proxy
+ * mode goes through the server's relay. Direct mode connects straight to Kick, which only works if the
+ * TV sends no Origin for a packaged app (unverified; `null`/`file://` are rejected).
+ */
+export const chatSocketFor = (config: SourceConfig, open: OpenSocket = browserSocket): OpenSocket =>
+  config.kind === "direct" ? open : relayedSocket(chatRelayUrl(config.base), open);

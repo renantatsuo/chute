@@ -3,7 +3,8 @@ import { fakeFetch } from "../shared/fake-fetch";
 import { kickChannel, kickLivestream, livestreamsBody } from "../shared/fixtures";
 import { toChannel, toLiveChannel } from "../shared/kick";
 import type { LiveResult } from "../shared/types";
-import { createSource, resolveSourceConfig } from "./source";
+import type { OpenSocket } from "../shared/chat-client";
+import { chatSocketFor, createSource, resolveSourceConfig } from "./source";
 
 describe("resolveSourceConfig", () => {
   const file = { protocol: "file:", origin: "null" };
@@ -23,6 +24,32 @@ describe("resolveSourceConfig", () => {
       kind: "proxy",
       base: "https://x.dev",
     });
+  });
+});
+
+describe("chatSocketFor", () => {
+  const record = () => {
+    const urls: string[] = [];
+    const open: OpenSocket = (url) => (urls.push(url), { send() {}, close() {} });
+    return { urls, open };
+  };
+  const handlers = { open() {}, message() {}, close() {} };
+  const kick = "wss://realtime.us-west-2.platform.kick.com/connection/websocket";
+
+  test("direct mode connects to Kick itself", () => {
+    const { urls, open } = record();
+    chatSocketFor({ kind: "direct" }, open)(kick, handlers);
+    expect(urls).toEqual([kick]);
+  });
+
+  test("proxy mode goes through the server's relay", () => {
+    const { urls, open } = record();
+    chatSocketFor({ kind: "proxy", base: "http://tv-proxy:3000" }, open)(kick, handlers);
+    chatSocketFor({ kind: "proxy", base: "https://x.dev" }, open)(kick, handlers);
+    expect(urls).toEqual([
+      `ws://tv-proxy:3000/api/chat/socket?upstream=${encodeURIComponent(kick)}`,
+      `wss://x.dev/api/chat/socket?upstream=${encodeURIComponent(kick)}`,
+    ]);
   });
 });
 

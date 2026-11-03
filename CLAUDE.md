@@ -23,10 +23,11 @@ This is chute, an unofficial Kick.com live viewer written in TypeScript on Bun. 
 - `src/shared/types.ts` — types shared by server and clients (`Channel`, `LiveChannel`, `ChannelResult`, `LiveResult`).
 - `src/shared/player.ts` — the player both clients use: hls.js (native HLS fallback), low-latency switch, quality selection, go-live. Exposes a `PlayerState` union (`idle` / `native` / `hls`; only `hls` has renditions and latency).
 - `src/shared/playback.ts` — pure rules: latency targets, rendition labels/picking, saved prefs (`chute.player` in localStorage: `{ lowLatency, quality: "auto" | height }`).
-- `src/server/index.ts` — `Bun.serve` with HTML-import routes `/`, `/:handle` (web), `/tv` (TV app, dev) and the API: `GET /api/channels/:handle`, `/api/channels/:handle/master.m3u8`, `/api/live?language=xx`. API responses send `Access-Control-Allow-Origin: *` (the packaged TV app runs from `file://`).
+- `src/shared/chat.ts` (frame parsing, tokenizing), `chat-client.ts` (negotiate + guest token + socket, 5s retry), `emotes.ts` (7TV) — live chat, read-only.
+- `src/server/index.ts` — `Bun.serve` with HTML-import routes `/`, `/:handle` (web), `/tv` (TV app, dev) and the API: `GET /api/channels/:handle`, `/api/channels/:handle/master.m3u8`, `/api/live?language=xx`, and the chat websocket relay `/api/chat/socket?upstream=<wss>` (`src/server/chat-relay.ts`). API responses send `Access-Control-Allow-Origin: *` (the packaged TV app runs from `file://`).
 - `src/server/kick.ts` — server-side wrappers (browser UA to pass Cloudflare). `ChannelResult` errors map `not_found` → 404, `upstream_error` → 502. `src/server/logger.ts` is the logger.
-- `src/client/` — web viewer. `app.ts` polls every 30s; `controls.ts` is the custom player bar (the `<video>` has no native controls).
-- `src/tv/` — TV app. `app.ts` wires screens (home / watch) and remote keys. Pure logic: `keys.ts` (key codes → actions), `nav.ts` (spatial focus), `saved.ts` (recent channels, `chute.saved` in localStorage), `source.ts` (direct vs proxy data source), `controls.ts` (overlay controls: labels, ◀ ▶ focus, quality cycling). `ui.ts` renders DOM. `config.xml` is the Tizen manifest (its version is replaced with `package.json`'s at build).
+- `src/client/` — web viewer. `app.ts` polls every 30s; `controls.ts` is the custom player bar (the `<video>` has no native controls). `chat.ts` (chat panel + `joinChat`) is also used by the TV app.
+- `src/tv/` — TV app. `app.ts` wires screens (home / watch) and remote keys. Pure logic: `keys.ts` (key codes → actions), `nav.ts` (spatial focus), `saved.ts` (recent channels, `chute.saved` in localStorage), `source.ts` (direct vs proxy data source), `controls.ts` (overlay controls: labels, ◀ ▶ focus, quality cycling, chat toggle). `ui.ts` renders DOM. `config.xml` is the Tizen manifest (its version is replaced with `package.json`'s at build).
 - `scripts/build-tv.ts` — bundles `src/tv/app.ts` as an IIFE, downlevels to ES2017 with `tsc` (run through Bun, so no Node needed), writes `index.html`/`styles.css`/`config.xml`/generated `icon.png` (`scripts/icon.ts`).
 
 ## Important Development Notes
@@ -48,6 +49,15 @@ This is chute, an unofficial Kick.com live viewer written in TypeScript on Bun. 
 - Kick's v2 channel `livestream.thumbnail.url` is 403/missing; only `web.kick.com/api/v1/livestreams` thumbnails work, so saved-channel cards borrow them from the live listing.
 - Some channels in the live listing 404 on `api/v2/channels/:slug` (restricted); they show "Channel not found."
 - The `/tv` route shadows a Kick channel literally named `tv` on the web viewer.
+
+## Kick Chat Behaviour (checked 2026-11-03)
+
+- Kick revoked its public Pusher key (~2026-10-17); every old key now fails with `4001 App key not in this cluster`. kick.com negotiates instead: `POST web.kick.com/api/v1/realtime/connection` (we accept only `centrifugo`) returns a `wss://realtime.<region>.platform.kick.com/connection/websocket` URL; `POST …/realtime/auth/connection {client_id}` returns a guest JWT (45 min, no login). Both endpoints allow any `Origin` (CORS reflected).
+- Centrifugo JSON protocol: `connect {token}`, `subscribe {channel: "chatrooms.<chatroom.id>.v2"}` (public, no channel token). `{}` is a ping (answer `{}`); one frame can hold several newline-separated replies. Publications carry Kick's Pusher-era `{event, data}` with `data` a JSON string.
+- The websocket **rejects any `Origin` except kick.com** (or none), so browsers can't connect directly; the web client goes through the server relay, which only accepts Kick realtime hosts as upstreams.
+- 7TV keys Kick channels by `user_id` (not channel `id`); many big Kick channels have no 7TV set. **No BTTV:** it has no Kick channel sets, its globals were used 0 times in ~8.8k sampled messages, and 7TV's own extension loads only 7TV on Kick (`setPlatform("KICK", ["7TV"])`; Twitch gets 7TV+FFZ+BTTV).
+- TV chat (`chatSocketFor` in `src/tv/source.ts`): proxy mode uses the server relay; direct mode connects straight to Kick, which only works if the Tizen runtime sends **no** `Origin` for packaged apps — `null`, `file://` and `app://…` are all rejected (tested from Bun, 2026-11-03). Not verified on a TV. Desktop `/tv` (proxy) verified in Chrome.
+- The TV panel never scrolls: `.chat-list` is a `flex-end` column with `overflow: hidden`, so older lines clip off the top, and it keeps 40 lines (web: 150). Green / `C` toggles it; `chute.chat` = `"1"` remembers it.
 
 ## TV App Behaviour
 

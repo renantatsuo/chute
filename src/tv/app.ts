@@ -1,4 +1,5 @@
-import { isValidHandle } from "../shared/kick";
+import { type ChatSession, createChatView, joinChat } from "../client/chat";
+import { type Fetcher, isValidHandle } from "../shared/kick";
 import { prefsStore } from "../shared/playback";
 import { createPlayer } from "../shared/player";
 import type { Channel } from "../shared/types";
@@ -6,7 +7,7 @@ import { controlItems, moveControlFocus, nextQuality, resolveFocus, type Control
 import { TIZEN_KEYS, toAction, type Action } from "./keys";
 import { nearest, type Direction } from "./nav";
 import { addSaved, parseSaved, removeSaved } from "./saved";
-import { createSource, resolveSourceConfig, type Playable } from "./source";
+import { chatSocketFor, createSource, resolveSourceConfig, type Playable } from "./source";
 import { $, describe, renderControls, renderRow, setBackdrop, type CardData } from "./ui";
 
 const POLL_MS = 30_000; // watch screen: metadata + live/offline transitions
@@ -15,6 +16,8 @@ const RETRY_MS = 5_000; // never retry immediately — that caused a tight reque
 const INFO_MS = 5_000;
 const TICK_MS = 1_000; // latency readout
 const STORAGE_KEY = "chute.saved";
+const CHAT_KEY = "chute.chat"; // "1" while the chat panel is open
+const CHAT_LINES = 40; // the panel shows ~25; fewer DOM nodes for 2018 TVs
 
 type Tizen = {
   tvinputdevice: { registerKey: (key: string) => void };
@@ -23,7 +26,10 @@ type Tizen = {
 const tizen = (window as Window & { tizen?: Tizen }).tizen;
 
 const server = document.querySelector<HTMLMetaElement>('meta[name="chute-server"]')?.content ?? null;
-const source = createSource(resolveSourceConfig(server, location), (url, init) => fetch(url, init));
+const sourceConfig = resolveSourceConfig(server, location);
+const fetcher: Fetcher = (url, init) => fetch(url, init);
+const source = createSource(sourceConfig, fetcher);
+const chatDeps = { fetcher, openSocket: chatSocketFor(sourceConfig) };
 const language = navigator.language.slice(0, 2).toLowerCase();
 
 const home = {
@@ -44,7 +50,9 @@ const watch = {
   title: $("title"),
   meta: $("meta"),
   controls: $("controls"),
+  chat: $("chat"),
 };
+const chatView = createChatView($("chat-list"), $("chat-status"), CHAT_LINES);
 
 // ── State ────────────────────────────────────────────────────────────────────
 
@@ -61,6 +69,15 @@ let saved = ((): string[] => {
     return [];
   }
 })();
+let chatOpen = ((): boolean => {
+  try {
+    return localStorage.getItem(CHAT_KEY) === "1";
+  } catch {
+    return false;
+  }
+})();
+let chatChannel: Channel | null = null; // channel on the watch screen, once loaded
+let chat: ChatSession | null = null;
 const timers = { poll: 0, retry: 0, info: 0, tick: 0 };
 
 const persist = (next: string[]): void => {
@@ -91,8 +108,41 @@ const showStatus = (message: string | null, backdrop: string | null = null): voi
 
 const overlayOpen = (): boolean => watch.info.classList.contains("visible");
 
+// ── Chat ─────────────────────────────────────────────────────────────────────
+
+const hasChat = (): boolean => chatChannel !== null && chatChannel.chatroomId !== null;
+
+/** Opens/closes the panel and its connection to match `chatOpen` and the channel on screen. */
+const syncChat = (): void => {
+  const target = chatOpen && hasChat() ? chatChannel : null;
+  watch.chat.hidden = target === null;
+  watch.root.classList.toggle("chat-open", target !== null);
+  if ((target ? target.chatroomId : null) === (chat ? chat.roomId : null)) return;
+  chat?.close();
+  chat = target ? joinChat(chatView, target, chatDeps) : null;
+};
+
+const leaveChat = (): void => {
+  chatChannel = null;
+  syncChat();
+};
+
+const toggleChat = (): void => {
+  if (!hasChat()) return;
+  chatOpen = !chatOpen;
+  try {
+    localStorage.setItem(CHAT_KEY, chatOpen ? "1" : "0");
+  } catch {
+    // storage unavailable: remember for this session only
+  }
+  syncChat();
+  if (overlayOpen()) renderOverlayControls();
+};
+
+const overlayItems = () => controlItems(player.state(), hasChat() ? chatOpen : null);
+
 const renderOverlayControls = (): void => {
-  const items = controlItems(player.state());
+  const items = overlayItems();
   controlFocus = resolveFocus(items, controlFocus);
   renderControls(watch.controls, items, controlFocus);
 };
@@ -111,6 +161,7 @@ const activate = (id: ControlId): void => {
   const state = player.state();
   if (id === "playPause") player.togglePause();
   else if (id === "live") player.goLive();
+  else if (id === "chat") toggleChat();
   else if (state.engine !== "hls") return;
   else if (id === "quality") player.setQuality(nextQuality(state));
   else player.setLowLatency(!state.lowLatency);
@@ -138,11 +189,14 @@ const apply = (slug: string, result: Playable): void => {
     if (result.error === "upstream_error") scheduleRetry();
     if (result.error === "upstream_error" && playing === slug) return; // transient API error: keep playing
     stopPlayback();
+    if (result.error === "not_found") leaveChat();
     return showStatus(result.error === "not_found" ? "Channel not found." : "Couldn't reach Kick. Retrying…");
   }
   const { channel, src } = result;
   if (saved[0] !== channel.slug) persist(addSaved(saved, channel.slug));
   renderInfo(channel);
+  chatChannel = channel; // chat works while offline too
+  syncChat();
   if (!src) {
     stopPlayback();
     return showStatus(`${channel.username} is offline.`, channel.avatarUrl);
@@ -176,6 +230,7 @@ const player = createPlayer(watch.video, {
 const openWatch = (slug: string, queue: readonly string[]): void => {
   clearTimers();
   stopPlayback();
+  leaveChat();
   screen = { name: "watch", slug, queue };
   home.root.hidden = true;
   watch.root.hidden = false;
@@ -203,7 +258,7 @@ const onWatchKey = (action: Action): void => {
     // The first press only reveals the overlay, so OK never acts on a control you can't see.
     case "left":
     case "right":
-      if (overlayOpen()) controlFocus = moveControlFocus(controlItems(player.state()), controlFocus, action === "left" ? -1 : 1);
+      if (overlayOpen()) controlFocus = moveControlFocus(overlayItems(), controlFocus, action === "left" ? -1 : 1);
       return showInfo();
     case "enter":
       if (overlayOpen()) activate(controlFocus);
@@ -212,6 +267,8 @@ const onWatchKey = (action: Action): void => {
       return switchChannel(1);
     case "prev":
       return switchChannel(-1);
+    case "chat":
+      return toggleChat();
     default:
       return showInfo();
   }
@@ -265,6 +322,7 @@ const loadHome = async (): Promise<void> => {
 const openHome = (): void => {
   clearTimers();
   stopPlayback();
+  leaveChat();
   screen = { name: "home" };
   watch.root.hidden = true;
   home.root.hidden = false;
@@ -366,8 +424,10 @@ $("search").addEventListener("submit", (e) => {
 // Release the decoder when the app is backgrounded; resume on return.
 document.addEventListener("visibilitychange", () => {
   if (screen.name !== "watch") return;
-  if (document.hidden) stopPlayback();
-  else void refreshWatch();
+  if (document.hidden) {
+    stopPlayback();
+    leaveChat();
+  } else void refreshWatch();
 });
 
 for (const key of TIZEN_KEYS) {

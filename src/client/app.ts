@@ -1,6 +1,9 @@
+import { chatRelayUrl, relayedSocket } from "../shared/chat-client";
+import type { Fetcher } from "../shared/kick";
 import { prefsStore } from "../shared/playback";
 import { createPlayer } from "../shared/player";
 import type { Channel, ChannelError, ChannelResult } from "../shared/types";
+import { type ChatSession, createChatView, joinChat } from "./chat";
 import { $, bindControls, findControls, renderControls } from "./controls";
 import { formatViewers, handleFromPath } from "./format";
 
@@ -20,6 +23,21 @@ const ui = {
 };
 
 let currentSource: string | null = null;
+
+const chatPanel = $<HTMLElement>("chat");
+const chatView = createChatView($<HTMLElement>("chat-list"), $<HTMLElement>("chat-status"));
+const browserFetch: Fetcher = (url, init) => fetch(url, init);
+// Kick's chat server rejects browser Origins, so the socket goes through this server's relay.
+const chatSocket = relayedSocket(chatRelayUrl(location.origin));
+let chat: ChatSession | null = null;
+
+/** Joins the channel's chat once; the 30s channel polls keep the same connection. */
+const startChat = (channel: Channel): void => {
+  chatPanel.hidden = channel.chatroomId === null;
+  if (channel.chatroomId === chat?.roomId) return;
+  chat?.close();
+  chat = joinChat(chatView, channel, { fetcher: browserFetch, openSocket: chatSocket });
+};
 
 const showOverlay = (message: string, background?: string | null): void => {
   overlay.textContent = message;
@@ -68,6 +86,7 @@ const render = (channel: Channel): void => {
   ui.category.textContent = stream?.category ?? "";
   ui.live.hidden = !stream;
   ui.live.textContent = stream ? `LIVE · ${formatViewers(stream.viewers)}` : "";
+  startChat(channel);
 
   if (stream) play(`/api/channels/${encodeURIComponent(channel.slug)}/master.m3u8`);
   else {

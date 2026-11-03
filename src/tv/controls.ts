@@ -1,7 +1,7 @@
 import type { PlayerState } from "../shared/player";
 
 /** On-screen controls in the watch overlay, operated with ◀ ▶ and OK. */
-export type ControlId = "playPause" | "live" | "quality" | "lowLatency";
+export type ControlId = "playPause" | "live" | "quality" | "lowLatency" | "chat";
 export type ControlItem = { id: ControlId; label: string };
 
 type HlsState = Extract<PlayerState, { engine: "hls" }>;
@@ -18,8 +18,7 @@ export const qualityLabel = ({ selected, current, qualities }: HlsState): string
   return qualities.find((q) => q.index === selected)?.label ?? "Auto";
 };
 
-export const controlItems = (state: PlayerState): ControlItem[] => {
-  if (state.engine === "idle") return [];
+const playbackItems = (state: Exclude<PlayerState, { engine: "idle" }>): ControlItem[] => {
   const play: ControlItem = { id: "playPause", label: state.paused ? "Play" : "Pause" };
   if (state.engine === "native") return [play, { id: "live", label: "Go live" }]; // the TV picks quality itself
   return [
@@ -28,6 +27,13 @@ export const controlItems = (state: PlayerState): ControlItem[] => {
     { id: "quality", label: `Quality: ${qualityLabel(state)}` },
     { id: "lowLatency", label: `Low latency: ${state.lowLatency ? "On" : "Off"}` },
   ];
+};
+
+/** `chat` is whether the chat panel is open, or null when the channel has no chat (no control). */
+export const controlItems = (state: PlayerState, chat: boolean | null = null): ControlItem[] => {
+  if (state.engine === "idle") return [];
+  const items = playbackItems(state);
+  return chat === null ? items : [...items, { id: "chat", label: `Chat: ${chat ? "On" : "Off"}` }];
 };
 
 /** The focused control, falling back to the first when it's not on screen (e.g. native playback). */

@@ -15,7 +15,8 @@
       </form>
     </header>
 
-    <main>
+    <main class="layout">
+      <div class="watch">
       <div id="stage" class="stage idle paused muted">
         <video id="player" playsinline muted></video>
         <div id="overlay" class="overlay" hidden></div>
@@ -55,6 +56,13 @@
           </p>
         </div>
       </section>
+      </div>
+
+      <aside id="chat" class="chat" hidden>
+        <header class="chat-head">Chat</header>
+        <p id="chat-status" class="chat-status"></p>
+        <div id="chat-list" class="chat-list"></div>
+      </aside>
     </main>
 
     <script type="module" src="./app.ts"></script>

@@ -71,6 +71,8 @@ tizen install -n chute.wgt -s <tv-ip>:26101 -- chute-tizen
 
 The watch overlay has **Pause/Play**, **LIVE** (shows the delay; jumps back to live when you've fallen behind), **Quality** (OK cycles Auto → 1080p60 → … → Auto) and **Low latency** (on/off). Quality and low-latency choices are remembered.
 
+**Chat** (read-only, Kick + 7TV emotes) opens in a side panel with the **Green** button or the **Chat** control in the watch overlay, and stays open across channels until you turn it off. Kick's chat server turns away most apps, so without a chute server chat may stay on "Reconnecting…"; building with `CHUTE_SERVER` (below) routes it through the server, which works.
+
 By default the app talks to Kick directly from the TV (tested on a 2024 Samsung S92D, Tizen 9.0). If your TV shows **"Couldn't reach Kick"**, run the chute server on a machine on your network and build the app to go through it:
 
 ```sh
@@ -83,6 +85,8 @@ CHUTE_SERVER=http://192.168.1.50:3000 bun run tv:install <tv-ip>
 Open `http://localhost:3000/<channel>`, or type a channel in the search box. The player bar has play/pause, volume, a **LIVE** button with the current delay (click to catch up), a **Low latency** switch, a **quality** menu and full screen. Shortcuts: `Space`/`K` play/pause, `M` mute, `F` full screen. Video starts muted (browser autoplay rules).
 
 **Low latency** is on by default: it aims for about **3s** behind live (vs **12s** with it off) and plays at up to 1.5× to catch up after a stall or pause. It's a little more likely to rebuffer on a slow connection; turn it off if that happens.
+
+**Chat** (read-only) sits beside the video, or below it on narrow screens, with Kick and [7TV](https://7tv.app) emotes. Chat connects through the chute server, so it needs `bun run dev`/`start` running, not just the static page.
 
 The server is meant for personal use on your machine or home network: it has no accounts or rate limiting, and Kick ties stream playlists to the IP that requested them, so hosting it far from your viewers may not work.
 

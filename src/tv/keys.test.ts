@@ -18,6 +18,8 @@ describe("toAction", () => {
     [428, "prev"],
     [403, "remove"],
     [46, "remove"],
+    [404, "chat"], // Green
+    [67, "chat"], // C
   ] as const)("keyCode %p → %p", (code, action) => expect(toAction(code, false)).toBe(action));
 
   test("unknown keys are ignored", () => {
@@ -35,7 +37,7 @@ describe("toAction", () => {
       [65385, "back"], // IME Cancel
     ] as const)("keyCode %p → %p", (code, action) => expect(toAction(code, true)).toBe(action));
 
-    test.each([37, 39, 32, 46, 8, 403, 427])("keyCode %p is left to the text field", (code) =>
+    test.each([37, 39, 32, 46, 8, 403, 427, 404, 67])("keyCode %p is left to the text field", (code) =>
       expect(toAction(code, true)).toBeNull(),
     );
   });

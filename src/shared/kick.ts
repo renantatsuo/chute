@@ -13,9 +13,12 @@ export type Fetcher = (url: string, init?: RequestInit) => Promise<Response>;
 
 /** Subset of Kick's v2 channel payload that we rely on. */
 export type KickChannel = {
+  id: number;
   slug: string;
   verified: boolean | null;
   playback_url: string | null;
+  user_id: number;
+  chatroom: { id: number } | null;
   user: { username: string; profile_pic: string | null };
   livestream: {
     is_live: boolean;
@@ -54,6 +57,9 @@ export const toChannel = (raw: KickChannel): Channel => {
     username: user.username,
     avatarUrl: user.profile_pic,
     verified: Boolean(verified),
+    channelId: raw.id,
+    userId: raw.user_id,
+    chatroomId: raw.chatroom?.id ?? null,
     stream:
       live && liveUrl(raw)
         ? {

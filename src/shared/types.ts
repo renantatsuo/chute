@@ -4,6 +4,12 @@ export type Channel = {
   username: string;
   avatarUrl: string | null;
   verified: boolean;
+  /** Kick channel id: keys the chat history endpoint. */
+  channelId: number;
+  /** Kick user id: what 7TV keys Kick channels by. */
+  userId: number;
+  /** Live chat room (`chatrooms.<id>.v2`); null if Kick sent none. */
+  chatroomId: number | null;
   stream: LiveStream | null;
 };
 
