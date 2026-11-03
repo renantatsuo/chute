@@ -1,5 +1,6 @@
 import type { ServerWebSocket } from "bun";
 import { browserSocket, type OpenSocket, type Socket } from "../shared/chat-client";
+import { logger } from "./logger";
 
 /**
  * Websocket relay for Kick chat. Kick's Centrifugo server only accepts an `Origin` of kick.com (or none),
@@ -11,6 +12,8 @@ import { browserSocket, type OpenSocket, type Socket } from "../shared/chat-clie
 const UPSTREAM_RE = /^wss:\/\/realtime(\.[a-z0-9-]+)*\.platform\.kick\.com\/connection\/websocket$/;
 /** Frames a client may send before the upstream opens (connect + subscribe need two). */
 const MAX_QUEUED = 8;
+/** Clients only send connect/subscribe/refresh commands and pongs; anything bigger is not a chat client. */
+export const MAX_CLIENT_FRAME = 16 * 1024;
 
 export const isKickRealtimeUrl = (url: string | null): url is string => url !== null && UPSTREAM_RE.test(url);
 
@@ -19,8 +22,9 @@ export type RelayClient = Pick<ServerWebSocket<RelayData>, "data" | "send" | "cl
 
 export const relayData = (upstreamUrl: string): RelayData => ({ upstreamUrl, upstream: null, ready: false, queue: [] });
 
-export const createRelay = (openUpstream: OpenSocket = browserSocket) => ({
+export const createRelay = (openUpstream: OpenSocket = browserSocket, warn: (msg: string) => void = logger.warn) => ({
   data: {} as RelayData,
+  maxPayloadLength: MAX_CLIENT_FRAME,
   open(ws: RelayClient): void {
     const upstream = openUpstream(ws.data.upstreamUrl, {
       open: () => {
@@ -28,7 +32,12 @@ export const createRelay = (openUpstream: OpenSocket = browserSocket) => ({
         for (const frame of ws.data.queue.splice(0)) upstream.send(frame);
       },
       message: (frame) => void ws.send(frame),
-      close: () => ws.close(),
+      close: () => {
+        if (ws.data.upstream !== upstream) return; // the client left first
+        // Kick refusing the handshake (e.g. an Origin header) or an outage; normal closes happen after open.
+        if (!ws.data.ready) warn(`chat relay: ${ws.data.upstreamUrl} closed before opening`);
+        ws.close();
+      },
     });
     ws.data.upstream = upstream;
   },
@@ -39,7 +48,8 @@ export const createRelay = (openUpstream: OpenSocket = browserSocket) => ({
     else ws.close();
   },
   close(ws: RelayClient): void {
-    ws.data.upstream?.close();
+    const upstream = ws.data.upstream;
     ws.data.upstream = null;
+    upstream?.close();
   },
 });

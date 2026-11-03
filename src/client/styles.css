@@ -65,7 +65,8 @@ body {
   cursor: pointer;
 }
 
-main { max-width: 1680px; margin: 0 auto; padding: 16px; }
+main { max-width: 1280px; margin: 0 auto; padding: 16px; }
+main.chat-open { max-width: 1680px; } /* room for the chat column without shrinking the video */
 
 .stage {
   position: relative;
@@ -236,7 +237,46 @@ main { max-width: 1680px; margin: 0 auto; padding: 16px; }
   overflow-wrap: anywhere;
 }
 .msg b { font-weight: 700; color: var(--accent); }
-.msg.deleted { opacity: 0.4; text-decoration: line-through; }
+.reply {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--muted);
+  font-size: 12px;
+}
+.reply .emote { height: 18px; margin: -2px 0; }
+.deleted-text { color: var(--muted); font-style: italic; }
+.chat-jump {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #08120a;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.chat-jump[hidden] { display: none; }
+.chat-toggle {
+  margin-left: auto;
+  flex: none;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.chat-toggle[hidden] { display: none; }
 .emote { height: 28px; vertical-align: middle; margin: -4px 0; }
 .emote-stack { position: relative; display: inline-block; vertical-align: middle; }
 .emote-stack .emote + .emote { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0; }

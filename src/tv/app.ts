@@ -52,7 +52,7 @@ const watch = {
   controls: $("controls"),
   chat: $("chat"),
 };
-const chatView = createChatView($("chat-list"), $("chat-status"), CHAT_LINES);
+const chatView = createChatView($("chat-list"), $("chat-status"), { max: CHAT_LINES });
 
 // ── State ────────────────────────────────────────────────────────────────────
 

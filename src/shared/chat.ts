@@ -9,11 +9,23 @@ export type EmoteMap = ReadonlyMap<string, Emote>;
 
 export type Token = { kind: "text"; text: string } | { kind: "emote"; emote: Emote; overlays: Emote[] };
 
-export type ChatMessage = { id: string; username: string; color: string | null; content: string };
+/** The message being replied to, as Kick quotes it. */
+export type ChatReply = { username: string; content: string };
 
+export type ChatMessage = {
+  id: string;
+  username: string;
+  color: string | null;
+  content: string;
+  /** null when not a reply, or when Kick's reply metadata is incomplete. */
+  reply: ChatReply | null;
+};
+
+/** `ttl`: seconds until the guest token expires (null when it doesn't). */
 export type ChatEvent =
   | { kind: "ping" }
-  | { kind: "connected" }
+  | { kind: "connected"; ttl: number | null }
+  | { kind: "refreshed"; ttl: number | null }
   | { kind: "error"; message: string }
   | { kind: "message"; message: ChatMessage }
   | { kind: "deleted"; id: string }
@@ -37,11 +49,27 @@ export const connectFrames = (token: string, roomId: number): string =>
     JSON.stringify({ id: CONNECT_ID + 1, subscribe: { channel: chatChannel(roomId) } }),
   ].join("\n");
 
+/** Centrifugo refresh: swaps in a new token on the open connection (`id` must differ from earlier commands). */
+export const refreshFrame = (id: number, token: string): string => JSON.stringify({ id, refresh: { token } });
+
 type KickSender = { username?: string; identity?: { color?: string } };
-type KickPayload = { id?: string; content?: string; sender?: KickSender; message?: { id?: string } };
+type KickReplyMeta = {
+  original_sender?: { username?: string };
+  original_message?: { content?: string; sender?: { username?: string } };
+};
+type KickPayload = {
+  id?: string;
+  content?: string;
+  sender?: KickSender;
+  message?: { id?: string };
+  /** An object on the live socket, a JSON string in history. */
+  metadata?: KickReplyMeta | string;
+};
+type Expiry = { expires?: boolean; ttl?: number };
 type Reply = {
   id?: number;
-  connect?: object;
+  connect?: Expiry;
+  refresh?: Expiry;
   error?: { message?: string };
   push?: { pub?: { data?: { event?: string; data?: string } }; disconnect?: { reason?: string } };
 };
@@ -59,10 +87,23 @@ const parseJson = <T>(text: string): T | null => {
 /** Drops nulls. Not `flatMap`: the TV build targets Chromium 56, which lacks it (69). */
 const compact = <T>(items: (T | null)[]): T[] => items.filter((item): item is T => item !== null);
 
+const toReply = (metadata: KickPayload["metadata"]): ChatReply | null => {
+  const meta = typeof metadata === "string" ? parseJson<KickReplyMeta>(metadata) : metadata;
+  const username = meta?.original_sender?.username || meta?.original_message?.sender?.username;
+  const content = meta?.original_message?.content;
+  return username && typeof content === "string" ? { username, content } : null;
+};
+
 const toMessage = (p: KickPayload): ChatMessage | null => {
   const color = p.sender?.identity?.color ?? "";
   return p.id && p.sender?.username && typeof p.content === "string"
-    ? { id: p.id, username: p.sender.username, color: COLOR_RE.test(color) ? color : null, content: p.content }
+    ? {
+        id: p.id,
+        username: p.sender.username,
+        color: COLOR_RE.test(color) ? color : null,
+        content: p.content,
+        reply: toReply(p.metadata),
+      }
     : null;
 };
 
@@ -89,9 +130,12 @@ const fromKickEvent = (event: string | undefined, data: string | undefined): Cha
   }
 };
 
+const ttlOf = (e: Expiry): number | null => (e.expires === true && typeof e.ttl === "number" ? e.ttl : null);
+
 const fromReply = (reply: Reply): ChatEvent | null => {
   if (reply.error) return { kind: "error", message: reply.error.message ?? "error" };
-  if (reply.connect && reply.id === CONNECT_ID) return { kind: "connected" };
+  if (reply.connect && reply.id === CONNECT_ID) return { kind: "connected", ttl: ttlOf(reply.connect) };
+  if (reply.refresh) return { kind: "refreshed", ttl: ttlOf(reply.refresh) };
   if (reply.push?.disconnect) return { kind: "error", message: reply.push.disconnect.reason ?? "disconnected" };
   const pub = reply.push?.pub?.data;
   return pub ? fromKickEvent(pub.event, pub.data) : null;

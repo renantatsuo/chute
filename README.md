@@ -86,7 +86,7 @@ Open `http://localhost:3000/<channel>`, or type a channel in the search box. The
 
 **Low latency** is on by default: it aims for about **3s** behind live (vs **12s** with it off) and plays at up to 1.5× to catch up after a stall or pause. It's a little more likely to rebuffer on a slow connection; turn it off if that happens.
 
-**Chat** (read-only) sits beside the video, or below it on narrow screens, with Kick and [7TV](https://7tv.app) emotes. Chat connects through the chute server, so it needs `bun run dev`/`start` running, not just the static page.
+**Chat** (read-only) sits beside the video, or below it on narrow screens, with Kick and [7TV](https://7tv.app) emotes, reply context, and moderator-deleted messages hidden. Scroll up to read back; **Jump to latest** brings you back. **Hide chat** / **Show chat** (under the video) is remembered. Chat connects through the chute server, so it needs `bun run dev`/`start` running, not just the static page.
 
 The server is meant for personal use on your machine or home network: it has no accounts or rate limiting, and Kick ties stream playlists to the IP that requested them, so hosting it far from your viewers may not work.
 

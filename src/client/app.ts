@@ -1,9 +1,8 @@
 import { chatRelayUrl, relayedSocket } from "../shared/chat-client";
-import type { Fetcher } from "../shared/kick";
 import { prefsStore } from "../shared/playback";
 import { createPlayer } from "../shared/player";
 import type { Channel, ChannelError, ChannelResult } from "../shared/types";
-import { type ChatSession, createChatView, joinChat } from "./chat";
+import { type ChatDeps, type ChatSession, createChatView, joinChat } from "./chat";
 import { $, bindControls, findControls, renderControls } from "./controls";
 import { formatViewers, handleFromPath } from "./format";
 
@@ -24,20 +23,47 @@ const ui = {
 
 let currentSource: string | null = null;
 
-const chatPanel = $<HTMLElement>("chat");
-const chatView = createChatView($<HTMLElement>("chat-list"), $<HTMLElement>("chat-status"));
-const browserFetch: Fetcher = (url, init) => fetch(url, init);
-// Kick's chat server rejects browser Origins, so the socket goes through this server's relay.
-const chatSocket = relayedSocket(chatRelayUrl(location.origin));
+const CHAT_KEY = "chute.chat"; // "0" once the viewer hides the chat
+const chatUi = { layout: $<HTMLElement>("layout"), panel: $<HTMLElement>("chat"), toggle: $<HTMLButtonElement>("chat-toggle") };
+const chatView = createChatView($<HTMLElement>("chat-list"), $<HTMLElement>("chat-status"), { jump: $<HTMLElement>("chat-jump") });
+const chatDeps: ChatDeps = {
+  fetcher: (url, init) => fetch(url, init),
+  // Kick's chat server rejects browser Origins, so the socket goes through this server's relay.
+  openSocket: relayedSocket(chatRelayUrl(location.origin)),
+};
+let chatOpen = ((): boolean => {
+  try {
+    return localStorage.getItem(CHAT_KEY) !== "0";
+  } catch {
+    return true;
+  }
+})();
+let chatChannel: Channel | null = null;
 let chat: ChatSession | null = null;
 
-/** Joins the channel's chat once; the 30s channel polls keep the same connection. */
-const startChat = (channel: Channel): void => {
-  chatPanel.hidden = channel.chatroomId === null;
-  if (channel.chatroomId === chat?.roomId) return;
+/** Shows the panel and joins the channel's chat once (the 30s polls keep the connection); hidden chat disconnects. */
+const syncChat = (): void => {
+  const roomId = chatChannel?.chatroomId ?? null;
+  const target = chatOpen && roomId !== null ? chatChannel : null;
+  chatUi.toggle.hidden = roomId === null;
+  chatUi.toggle.textContent = chatOpen ? "Hide chat" : "Show chat";
+  chatUi.toggle.setAttribute("aria-expanded", String(chatOpen));
+  chatUi.panel.hidden = target === null;
+  chatUi.layout.classList.toggle("chat-open", target !== null);
+  if ((target ? roomId : null) === (chat ? chat.roomId : null)) return;
   chat?.close();
-  chat = joinChat(chatView, channel, { fetcher: browserFetch, openSocket: chatSocket });
+  chat = target ? joinChat(chatView, target, chatDeps) : null;
 };
+
+chatUi.toggle.addEventListener("click", () => {
+  chatOpen = !chatOpen;
+  try {
+    localStorage.setItem(CHAT_KEY, chatOpen ? "1" : "0");
+  } catch {
+    // storage unavailable: remember for this page only
+  }
+  syncChat();
+});
 
 const showOverlay = (message: string, background?: string | null): void => {
   overlay.textContent = message;
@@ -86,7 +112,8 @@ const render = (channel: Channel): void => {
   ui.category.textContent = stream?.category ?? "";
   ui.live.hidden = !stream;
   ui.live.textContent = stream ? `LIVE · ${formatViewers(stream.viewers)}` : "";
-  startChat(channel);
+  chatChannel = channel;
+  syncChat();
 
   if (stream) play(`/api/channels/${encodeURIComponent(channel.slug)}/master.m3u8`);
   else {

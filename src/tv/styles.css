@@ -191,7 +191,16 @@ h2 { margin: 44px 0 20px; font-size: 32px; font-weight: 700; }
   word-wrap: break-word; /* not overflow-wrap: anywhere (Chromium 80) */
 }
 .msg b { color: var(--accent); font-weight: 700; }
-.msg.deleted { opacity: 0.4; text-decoration: line-through; }
+.reply {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--muted);
+  font-size: 19px;
+}
+.reply .emote { height: 24px; margin: -3px 0; }
+.deleted-text { color: var(--muted); font-style: italic; }
 .emote { height: 36px; vertical-align: middle; margin: -6px 0; }
 .emote-stack { position: relative; display: inline-block; vertical-align: middle; }
 .emote-stack .emote + .emote { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0; }

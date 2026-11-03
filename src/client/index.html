@@ -15,7 +15,7 @@
       </form>
     </header>
 
-    <main class="layout">
+    <main id="layout" class="layout">
       <div class="watch">
       <div id="stage" class="stage idle paused muted">
         <video id="player" playsinline muted></video>
@@ -55,13 +55,15 @@
             <span id="live" class="pill live" hidden></span>
           </p>
         </div>
+        <button id="chat-toggle" class="chat-toggle" type="button" aria-controls="chat" hidden>Hide chat</button>
       </section>
       </div>
 
       <aside id="chat" class="chat" hidden>
         <header class="chat-head">Chat</header>
-        <p id="chat-status" class="chat-status"></p>
-        <div id="chat-list" class="chat-list"></div>
+        <p id="chat-status" class="chat-status" role="status"></p>
+        <div id="chat-list" class="chat-list" role="log" aria-label="Chat messages"></div>
+        <button id="chat-jump" class="chat-jump" type="button" hidden>Jump to latest</button>
       </aside>
     </main>
 

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { type Emote, connectFrames, kickEmoteUrl, parseFrame, parseHistory, tokenize } from "./chat";
-import { chatHistoryBody, chatPush, kickChatMessage } from "./fixtures";
+import { type Emote, connectFrames, kickEmoteUrl, parseFrame, parseHistory, refreshFrame, tokenize } from "./chat";
+import { chatHistoryBody, chatPush, kickChatMessage, kickChatReply, kickHistoryReply } from "./fixtures";
 
 const MESSAGE = "App\\Events\\ChatMessageEvent";
 
@@ -13,13 +13,27 @@ describe("connectFrames", () => {
   });
 });
 
+test("refreshFrame sends the new token under the given id", () => {
+  expect(JSON.parse(refreshFrame(7, "tok2"))).toEqual({ id: 7, refresh: { token: "tok2" } });
+});
+
 describe("parseFrame", () => {
   test("server ping", () => expect(parseFrame("{}")).toEqual([{ kind: "ping" }]));
 
-  test("connect reply", () => {
-    expect(parseFrame(JSON.stringify({ id: 1, connect: { client: "c", ttl: 2699, ping: 25 } }))).toEqual([
-      { kind: "connected" },
+  test("connect reply carries the token ttl when it expires", () => {
+    const connect = { client: "c", version: "6.9.7 PRO", expires: true, ttl: 2699, ping: 25, pong: true };
+    expect(parseFrame(JSON.stringify({ id: 1, connect }))).toEqual([{ kind: "connected", ttl: 2699 }]);
+    expect(parseFrame(JSON.stringify({ id: 1, connect: { client: "c", ttl: 2699 } }))).toEqual([
+      { kind: "connected", ttl: null },
     ]);
+    expect(parseFrame(JSON.stringify({ id: 1, connect: { expires: true } }))).toEqual([{ kind: "connected", ttl: null }]);
+  });
+
+  test("refresh reply", () => {
+    expect(parseFrame(JSON.stringify({ id: 999, refresh: { expires: true, ttl: 2699 } }))).toEqual([
+      { kind: "refreshed", ttl: 2699 },
+    ]);
+    expect(parseFrame(JSON.stringify({ id: 3, refresh: {} }))).toEqual([{ kind: "refreshed", ttl: null }]);
   });
 
   test("ignores the subscribe reply and unknown events", () => {
@@ -36,9 +50,40 @@ describe("parseFrame", () => {
           username: "RedGoat999",
           color: "#E9113C",
           content: "hi [emote:37226:KEKW] Nerd",
+          reply: null,
         },
       },
     ]);
+  });
+
+  test("reply quotes the original message", () => {
+    expect(parseFrame(chatPush(MESSAGE, kickChatReply))).toEqual([
+      {
+        kind: "message",
+        message: {
+          id: kickChatReply.id,
+          username: "teebaa199",
+          color: "#1475E1",
+          content: "same",
+          reply: { username: "Wassan123", content: "تو قلبي[emote:2702256:muvxnhe]" },
+        },
+      },
+    ]);
+  });
+
+  test("no reply when the metadata is incomplete", () => {
+    const original = kickChatReply.metadata.original_message;
+    const replyOf = (metadata: unknown) => {
+      const [event] = parseFrame(chatPush(MESSAGE, { ...kickChatReply, metadata }));
+      return event?.kind === "message" ? event.message.reply : "missing";
+    };
+    expect(replyOf({ message_ref: "1" })).toBeNull();
+    expect(replyOf({ original_message: original })).toBeNull();
+    expect(replyOf({ original_sender: { username: "" }, original_message: original })).toBeNull();
+    expect(replyOf({ original_sender: { username: "x" } })).toBeNull();
+    expect(replyOf({ original_sender: { username: "x" }, original_message: { content: 5 } })).toBeNull();
+    expect(replyOf("{oops")).toBeNull();
+    expect(replyOf("null")).toBeNull();
   });
 
   test("drops colors that aren't hex", () => {
@@ -87,17 +132,33 @@ describe("parseHistory", () => {
   test("oldest first (replies included), skipping malformed entries", () => {
     const body = chatHistoryBody(
       { ...kickChatMessage, id: "newest" },
-      { ...kickChatMessage, id: "reply", type: "reply" },
+      kickHistoryReply,
       null,
       { ...kickChatMessage, id: "broken", sender: null },
       { ...kickChatMessage, id: "oldest" },
     );
-    expect(parseHistory(body).map((m) => m.id)).toEqual(["oldest", "reply", "newest"]);
+    expect(parseHistory(body).map((m) => m.id)).toEqual(["oldest", kickHistoryReply.id, "newest"]);
     expect(parseHistory(body)[0]).toEqual({
       id: "oldest",
       username: "RedGoat999",
       color: "#E9113C",
       content: kickChatMessage.content,
+      reply: null,
+    });
+  });
+
+  test("replies: metadata is a JSON string, the sender nested in the original message", () => {
+    expect(parseHistory(chatHistoryBody(kickHistoryReply))[0]?.reply).toEqual({
+      username: "Wassan123",
+      content: "تو قلبي[emote:2702256:muvxnhe]",
+    });
+  });
+
+  test("replies: original_sender wins when the history metadata has it", () => {
+    const metadata = JSON.stringify({ ...kickChatReply.metadata, original_message: { content: "x", sender: { username: "b" } } });
+    expect(parseHistory(chatHistoryBody({ ...kickChatReply, metadata }))[0]?.reply).toEqual({
+      username: "Wassan123",
+      content: "x",
     });
   });
 

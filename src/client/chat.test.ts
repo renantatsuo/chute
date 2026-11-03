@@ -14,8 +14,10 @@ const msg = (id: string, content = "hello", extra: Partial<ChatMessage> = {}): C
   username: "RedGoat",
   color: "#e9113c",
   content,
+  reply: null,
   ...extra,
 });
+const now = (render: () => void): void => render();
 const nerd: Emote = { name: "Nerd", url: "https://cdn.7tv.app/emote/n/2x.webp", overlay: false };
 const rain: Emote = { name: "RainTime", url: "https://cdn.7tv.app/emote/r/2x.webp", overlay: true };
 const emotes = new Map([
@@ -49,6 +51,30 @@ describe("renderMessage", () => {
     const stack = renderMessage(msg("1", "Nerd RainTime"), emotes).querySelector(".emote-stack");
     expect([...(stack?.querySelectorAll("img") ?? [])].map((i) => i.alt)).toEqual(["Nerd", "RainTime"]);
   });
+
+  test("a reply shows who and what it answers, with emotes", () => {
+    const el = renderMessage(msg("1", "same", { reply: { username: "Wassan", content: "hi Nerd" } }), emotes);
+    const reply = el.querySelector(".reply");
+    expect(reply?.textContent).toBe("↪ Wassan: hi ");
+    expect(reply?.querySelector("img")?.alt).toBe("Nerd");
+    expect(el.textContent).toBe("↪ Wassan: hi RedGoat: same");
+  });
+
+  test("a deleted message keeps its author but hides its content and reply", () => {
+    const el = renderMessage(msg("1", "spam Nerd", { reply: { username: "x", content: "y" } }), emotes, true);
+    expect(el.className).toBe("msg deleted");
+    expect(el.textContent).toBe("RedGoat: message deleted");
+    expect(el.querySelector("img")).toBeNull();
+  });
+
+  test("a broken emote image falls back to its name", () => {
+    const el = renderMessage(msg("1", "wow Nerd"), emotes);
+    const img = el.querySelector("img");
+    expect(img?.alt).toBe("Nerd");
+    img?.dispatchEvent(new Event("error"));
+    expect(el.querySelector("img")).toBeNull();
+    expect(el.textContent).toBe("RedGoat: wow Nerd");
+  });
 });
 
 describe("createChatView", () => {
@@ -60,7 +86,7 @@ describe("createChatView", () => {
     document.body.innerHTML = '<p id="status"></p><div id="list"></div>';
     list = document.getElementById("list") as HTMLElement;
     status = document.getElementById("status") as HTMLElement;
-    view = createChatView(list, status);
+    view = createChatView(list, status, { frame: now });
   });
 
   const ids = () => [...list.children].map((el) => (el as HTMLElement).dataset.id);
@@ -110,18 +136,29 @@ describe("createChatView", () => {
     expect(list.querySelector("img")).toBeNull();
   });
 
-  test("marks deleted messages and clears the chat", () => {
+  test("hides deleted messages and clears the chat", () => {
     view.handle({ kind: "message", message: msg("a") });
-    view.handle({ kind: "message", message: msg("b") });
+    view.handle({ kind: "message", message: msg("b", "spam") });
+    view.handle({ kind: "deleted", id: "b" });
     view.handle({ kind: "deleted", id: "b" });
     view.handle({ kind: "deleted", id: "missing" });
-    expect([...list.children].map((el) => el.classList.contains("deleted"))).toEqual([false, true]);
+    expect([...list.children].map((el) => el.textContent)).toEqual(["RedGoat: hello", "RedGoat: message deleted"]);
     view.handle({ kind: "cleared" });
     expect(list.childElementCount).toBe(0);
   });
 
+  test("emotes that load later re-render the lines already shown, except deleted ones", () => {
+    view.handle({ kind: "message", message: msg("a", "Nerd") });
+    view.handle({ kind: "message", message: msg("b", "Nerd") });
+    view.handle({ kind: "deleted", id: "b" });
+    view.setEmotes(emotes);
+    expect(ids()).toEqual(["a", "b"]);
+    expect(list.querySelectorAll("img")).toHaveLength(1);
+    expect(list.lastElementChild?.textContent).toBe("RedGoat: message deleted");
+  });
+
   test("a smaller line cap", () => {
-    const small = createChatView(list, status, 3);
+    const small = createChatView(list, status, { max: 3, frame: now });
     for (let i = 0; i < 5; i++) small.handle({ kind: "message", message: msg(String(i)) });
     expect(ids()).toEqual(["2", "3", "4"]);
   });
@@ -138,6 +175,110 @@ describe("createChatView", () => {
     list.scrollTop = 100;
     view.handle({ kind: "message", message: msg("2") });
     expect(list.scrollTop).toBe(100);
+  });
+});
+
+describe("createChatView batching", () => {
+  const setup = (max = MAX_MESSAGES) => {
+    document.body.innerHTML = '<p id="status"></p><div id="list"></div>';
+    const list = document.getElementById("list") as HTMLElement;
+    const frames: (() => void)[] = [];
+    const view = createChatView(list, document.getElementById("status") as HTMLElement, {
+      max,
+      frame: (render) => void frames.push(render),
+    });
+    const ids = () => [...list.children].map((el) => (el as HTMLElement).dataset.id);
+    return { list, frames, view, ids };
+  };
+
+  test("renders live messages once per frame", () => {
+    const { frames, view, ids } = setup();
+    view.handle({ kind: "message", message: msg("1") });
+    view.handle({ kind: "message", message: msg("2") });
+    expect([frames.length, ids()]).toEqual([1, []]);
+    frames.shift()?.();
+    expect(ids()).toEqual(["1", "2"]);
+    view.handle({ kind: "message", message: msg("3") });
+    expect(frames).toHaveLength(1);
+  });
+
+  test("defaults to the next animation frame", async () => {
+    const { list } = setup();
+    const view = createChatView(list, document.getElementById("status") as HTMLElement);
+    view.handle({ kind: "message", message: msg("1") });
+    expect(list.childElementCount).toBe(0);
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect(list.childElementCount).toBe(1);
+  });
+
+  test("without frames (background tab) only the newest lines wait", () => {
+    const { frames, view, ids } = setup(3);
+    for (let i = 0; i < 10; i++) view.handle({ kind: "message", message: msg(String(i)) });
+    frames.shift()?.();
+    expect(ids()).toEqual(["7", "8", "9"]);
+  });
+
+  test("deletes, backlog and clears apply to lines still waiting for a frame", () => {
+    const { frames, view, ids, list } = setup();
+    view.handle({ kind: "message", message: msg("a") });
+    view.handle({ kind: "deleted", id: "a" });
+    expect(list.textContent).toBe("RedGoat: message deleted");
+    view.handle({ kind: "message", message: msg("b") });
+    view.history([msg("old"), msg("b")]);
+    expect(ids()).toEqual(["old", "a", "b"]);
+    view.handle({ kind: "message", message: msg("c") });
+    view.handle({ kind: "cleared" });
+    for (const render of frames.splice(0)) render();
+    expect(ids()).toEqual([]);
+  });
+});
+
+describe("createChatView jump to latest", () => {
+  const setup = () => {
+    document.body.innerHTML = '<p id="status"></p><div id="list"></div><button id="jump" hidden></button>';
+    const list = document.getElementById("list") as HTMLElement;
+    const jump = document.getElementById("jump") as HTMLElement;
+    const view = createChatView(list, document.getElementById("status") as HTMLElement, { max: 2, jump, frame: now });
+    Object.defineProperty(list, "scrollHeight", { configurable: true, value: 1000 });
+    Object.defineProperty(list, "clientHeight", { configurable: true, value: 400 });
+    const add = (n: number) => {
+      for (let i = 0; i < n; i++) view.handle({ kind: "message", message: msg(String(Math.random())) });
+    };
+    return { list, jump, view, add };
+  };
+
+  test("appears while scrolled up, and holds extra lines so the reader keeps their place", () => {
+    const { list, jump, add } = setup();
+    list.scrollTop = 600;
+    add(3);
+    expect([jump.hidden, list.childElementCount]).toEqual([true, 2]);
+    list.scrollTop = 0;
+    add(20);
+    expect([jump.hidden, list.childElementCount]).toEqual([false, 8]);
+  });
+
+  test("clicking it scrolls to the bottom; scrolling there hides it too", () => {
+    const { list, jump, add } = setup();
+    add(1);
+    list.scrollTop = 0;
+    add(1);
+    jump.click();
+    expect([jump.hidden, list.scrollTop]).toEqual([true, 1000]);
+    list.scrollTop = 0;
+    add(1);
+    list.dispatchEvent(new Event("scroll"));
+    expect(jump.hidden).toBe(false);
+    list.scrollTop = 590;
+    list.dispatchEvent(new Event("scroll"));
+    expect(jump.hidden).toBe(true);
+  });
+
+  test("hidden again when the chat resets", () => {
+    const { list, jump, view, add } = setup();
+    list.scrollTop = 0;
+    add(1);
+    view.reset("…");
+    expect(jump.hidden).toBe(true);
   });
 });
 
@@ -164,7 +305,7 @@ describe("joinChat", () => {
       Response.json({ data: { connections: [{ provider: "centrifugo", credentials: { url: WS } }] } }),
       Response.json({ data: { token: "t" } }),
     );
-    const view = createChatView(list, status);
+    const view = createChatView(list, status, { frame: now });
     return { list, status, sockets, fetcher, view, deps: { fetcher, openSocket } };
   };
 

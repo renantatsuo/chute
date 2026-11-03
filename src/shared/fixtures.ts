@@ -50,6 +50,34 @@ export const kickChatMessage = {
   sender: { id: 1, username: "RedGoat999", slug: "redgoat999", identity: { color: "#E9113C", badges: [] } },
 };
 
+/** A reply as the live socket pushes it: `metadata` is an object naming the original sender. */
+export const kickChatReply = {
+  id: "5c0f0c1e-3a4b-4d6e-9f10-2b3c4d5e6f70",
+  chatroom_id: 668,
+  content: "same",
+  type: "reply",
+  created_at: "2026-11-03T12:14:02+00:00",
+  sender: { id: 2, username: "teebaa199", slug: "teebaa199", identity: { color: "#1475E1", badges: [] } },
+  metadata: {
+    original_sender: { id: 3, username: "Wassan123" },
+    original_message: { id: "9e8d7c6b-5a49-4382-a1b0-c9d8e7f6a5b4", content: "تو قلبي[emote:2702256:muvxnhe]" },
+    message_ref: "1793710919530442",
+  },
+};
+
+/** The same reply from the history endpoint: `metadata` is a JSON string, the sender nested in the original. */
+export const kickHistoryReply = {
+  ...kickChatReply,
+  metadata: JSON.stringify({
+    original_message: {
+      id: kickChatReply.metadata.original_message.id,
+      content: kickChatReply.metadata.original_message.content,
+      sender: { id: 3, username: "Wassan123" },
+    },
+    message_ref: kickChatReply.metadata.message_ref,
+  }),
+};
+
 export const sevenTvEmote = (name: string, id: string, flags = 0) => ({
   id,
   name,
