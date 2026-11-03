@@ -105,3 +105,97 @@ main { max-width: 1280px; margin: 0 auto; padding: 16px; }
 }
 .pill.live { background: var(--live); border-color: var(--live); color: #fff; font-weight: 700; }
 .pill[hidden] { display: none; }
+
+/* ── Player controls ─────────────────────────────────────────────────── */
+
+.stage video { cursor: pointer; }
+.stage.idle:not(.paused) video { cursor: none; }
+
+.controls {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 40px 12px 10px;
+  background: linear-gradient(transparent, #000c);
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.controls[hidden] { display: none; }
+.stage:not(.idle) .controls,
+.stage.paused .controls,
+.controls:focus-within { opacity: 1; }
+@media (hover: none) { .controls { opacity: 1; } }
+
+.controls button,
+.controls select {
+  height: 34px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.controls button:hover,
+.controls select:hover { background: #ffffff1f; }
+.controls :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.icon { width: 34px; padding: 5px; }
+.icon svg { width: 24px; height: 24px; display: block; fill: currentColor; }
+.stage.paused .when-playing,
+.stage:not(.paused) .when-paused,
+.stage.muted .when-unmuted,
+.stage:not(.muted) .when-muted { display: none; }
+
+.volume { width: 80px; accent-color: var(--accent); }
+
+.live-button { display: flex; align-items: center; gap: 6px; padding: 0 10px; font-weight: 700; }
+.live-button .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--live); }
+.live-button.behind .dot { background: var(--muted); }
+.live-button .latency { color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; }
+
+.spacer { flex: 1; }
+
+.switch { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; user-select: none; }
+.switch input { position: absolute; opacity: 0; pointer-events: none; }
+.switch .track {
+  position: relative;
+  width: 30px;
+  height: 18px;
+  border-radius: 9px;
+  background: #ffffff40;
+  transition: background 0.15s;
+}
+.switch .track::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.15s;
+}
+.switch input:checked + .track { background: var(--accent); }
+.switch input:checked + .track::after { transform: translateX(12px); }
+.switch input:focus-visible + .track { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.quality { padding: 0 8px; }
+.quality option { background: var(--panel); }
+
+/* Native HLS (Safari without MSE) chooses renditions and latency itself. */
+.stage:not(.tunable) .switch,
+.stage:not(.tunable) .quality,
+.stage:not(.tunable) .live-button .latency { display: none; }
+
+@media (max-width: 560px) {
+  .volume, .switch { display: none; }
+}
+
+.stage:fullscreen { border-radius: 0; }

@@ -16,9 +16,32 @@
     </header>
 
     <main>
-      <div class="stage">
-        <video id="player" controls playsinline muted></video>
+      <div id="stage" class="stage idle paused muted">
+        <video id="player" playsinline muted></video>
         <div id="overlay" class="overlay" hidden></div>
+        <div id="controls" class="controls" hidden>
+          <button id="c-play" class="icon" type="button" aria-label="Play" title="Play/pause (k)">
+            <svg class="when-paused" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
+            <svg class="when-playing" viewBox="0 0 24 24"><path d="M6 5h4v14H6zm8 0h4v14h-4z" /></svg>
+          </button>
+          <button id="c-mute" class="icon" type="button" aria-label="Unmute" title="Mute (m)">
+            <svg class="when-muted" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zm13.6 3 2.7-2.7-1.4-1.4-2.7 2.7-2.7-2.7-1.4 1.4 2.7 2.7-2.7 2.7 1.4 1.4 2.7-2.7 2.7 2.7 1.4-1.4z" /></svg>
+            <svg class="when-unmuted" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z" /></svg>
+          </button>
+          <input id="c-volume" class="volume" type="range" min="0" max="1" step="0.05" value="0" aria-label="Volume" />
+          <button id="c-live" class="live-button" type="button" title="Jump to live">
+            <span class="dot"></span>LIVE<span id="c-latency" class="latency"></span>
+          </button>
+          <span class="spacer"></span>
+          <label class="switch" title="Lower delay; may rebuffer on slow connections">
+            <input id="c-low-latency" type="checkbox" />
+            <span class="track"></span>Low latency
+          </label>
+          <select id="c-quality" class="quality" aria-label="Quality"></select>
+          <button id="c-fullscreen" class="icon" type="button" aria-label="Full screen" title="Full screen (f)">
+            <svg viewBox="0 0 24 24"><path d="M5 5h5v2H7v3H5zm9 0h5v5h-2V7h-3zM5 14h2v3h3v2H5zm12 0h2v5h-5v-2h3z" /></svg>
+          </button>
+        </div>
       </div>
 
       <section id="info" class="info" hidden>

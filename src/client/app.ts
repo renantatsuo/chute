@@ -1,17 +1,13 @@
-import Hls from "hls.js";
+import { prefsStore } from "../shared/playback";
+import { createPlayer } from "../shared/player";
 import type { Channel, ChannelError, ChannelResult } from "../shared/types";
+import { $, bindControls, findControls, renderControls } from "./controls";
 import { formatViewers, handleFromPath } from "./format";
 
 const POLL_MS = 30_000;
 const RETRY_MS = 5_000;
 
-const $ = <T extends HTMLElement>(id: string): T => {
-  const el = document.getElementById(id);
-  if (!el) throw new Error(`missing #${id}`);
-  return el as T;
-};
-
-const video = $<HTMLVideoElement>("player");
+const controls = findControls();
 const overlay = $<HTMLDivElement>("overlay");
 const search = $<HTMLFormElement>("search");
 const ui = {
@@ -23,7 +19,6 @@ const ui = {
   live: $<HTMLElement>("live"),
 };
 
-let hls: Hls | null = null;
 let currentSource: string | null = null;
 
 const showOverlay = (message: string, background?: string | null): void => {
@@ -32,38 +27,34 @@ const showOverlay = (message: string, background?: string | null): void => {
   overlay.hidden = false;
 };
 
+const prefs = prefsStore(() => localStorage);
+const player = createPlayer(controls.video, {
+  // Token expired or stream ended: retry after a pause (never in a tight loop).
+  onFatal: () => {
+    currentSource = null;
+    showOverlay("Stream interrupted. Reconnecting…");
+    setTimeout(() => void refresh(), RETRY_MS);
+  },
+  onChange: (state) => renderControls(controls, state),
+  prefs: prefs.load(),
+  onPrefs: prefs.save,
+});
+bindControls(controls, player);
+
 const stop = (): void => {
-  hls?.destroy();
-  hls = null;
+  player.stop();
   currentSource = null;
-  video.removeAttribute("src");
-  video.load();
 };
 
 const play = (src: string): void => {
   if (src === currentSource) return;
-  stop();
   currentSource = src;
   overlay.hidden = true;
-
-  if (Hls.isSupported()) {
-    hls = new Hls({ lowLatencyMode: true, liveSyncDurationCount: 2 });
-    hls.on(Hls.Events.ERROR, (_, data) => {
-      if (!data.fatal) return;
-      // Token expired or stream ended: tear down and retry after a pause (never in a tight loop).
-      stop();
-      showOverlay("Stream interrupted. Reconnecting…");
-      setTimeout(() => void refresh(), RETRY_MS);
-    });
-    hls.loadSource(src);
-    hls.attachMedia(video);
-  } else if (video.canPlayType("application/vnd.apple.mpegurl")) {
-    video.src = src; // Safari: native HLS
-  } else {
+  if (!player.play(src)) {
+    currentSource = null;
     showOverlay("Your browser can't play HLS streams.");
-    return;
   }
-  void video.play().catch(() => undefined); // muted autoplay; user can unmute via controls
+  // Starts muted (autoplay policy); the viewer unmutes from the controls.
 };
 
 const render = (channel: Channel): void => {

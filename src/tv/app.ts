@@ -1,16 +1,19 @@
 import { isValidHandle } from "../shared/kick";
+import { prefsStore } from "../shared/playback";
+import { createPlayer } from "../shared/player";
 import type { Channel } from "../shared/types";
+import { controlItems, moveControlFocus, nextQuality, resolveFocus, type ControlId } from "./controls";
 import { TIZEN_KEYS, toAction, type Action } from "./keys";
 import { nearest, type Direction } from "./nav";
-import { createPlayer } from "./player";
 import { addSaved, parseSaved, removeSaved } from "./saved";
 import { createSource, resolveSourceConfig, type Playable } from "./source";
-import { $, describe, renderRow, setBackdrop, type CardData } from "./ui";
+import { $, describe, renderControls, renderRow, setBackdrop, type CardData } from "./ui";
 
 const POLL_MS = 30_000; // watch screen: metadata + live/offline transitions
 const HOME_POLL_MS = 60_000;
 const RETRY_MS = 5_000; // never retry immediately — that caused a tight request loop in the POC
 const INFO_MS = 5_000;
+const TICK_MS = 1_000; // latency readout
 const STORAGE_KEY = "chute.saved";
 
 type Tizen = {
@@ -40,6 +43,7 @@ const watch = {
   username: $("username"),
   title: $("title"),
   meta: $("meta"),
+  controls: $("controls"),
 };
 
 // ── State ────────────────────────────────────────────────────────────────────
@@ -49,6 +53,7 @@ type Screen = { name: "home" } | { name: "watch"; slug: string; queue: readonly 
 let screen: Screen = { name: "home" };
 let playing: string | null = null; // slug loaded in the player
 let focusKey: string | null = null; // data-key of the last focused home element
+let controlFocus: ControlId = "playPause"; // focused control in the watch overlay
 let saved = ((): string[] => {
   try {
     return parseSaved(localStorage.getItem(STORAGE_KEY));
@@ -56,7 +61,7 @@ let saved = ((): string[] => {
     return [];
   }
 })();
-const timers = { poll: 0, retry: 0, info: 0 };
+const timers = { poll: 0, retry: 0, info: 0, tick: 0 };
 
 const persist = (next: string[]): void => {
   saved = next;
@@ -71,6 +76,7 @@ const clearTimers = (): void => {
   clearInterval(timers.poll);
   clearTimeout(timers.retry);
   clearTimeout(timers.info);
+  clearInterval(timers.tick);
 };
 
 const watching = (): string | null => (screen.name === "watch" ? screen.slug : null);
@@ -83,10 +89,31 @@ const showStatus = (message: string | null, backdrop: string | null = null): voi
   setBackdrop(watch.status, backdrop);
 };
 
+const overlayOpen = (): boolean => watch.info.classList.contains("visible");
+
+const renderOverlayControls = (): void => {
+  const items = controlItems(player.state());
+  controlFocus = resolveFocus(items, controlFocus);
+  renderControls(watch.controls, items, controlFocus);
+};
+
+/** Shows the overlay for a few seconds; it stays up while paused. */
 const showInfo = (): void => {
   watch.info.classList.add("visible");
+  renderOverlayControls();
   clearTimeout(timers.info);
-  timers.info = window.setTimeout(() => watch.info.classList.remove("visible"), INFO_MS);
+  timers.info = window.setTimeout(() => {
+    if (!watch.video.paused) watch.info.classList.remove("visible");
+  }, INFO_MS);
+};
+
+const activate = (id: ControlId): void => {
+  const state = player.state();
+  if (id === "playPause") player.togglePause();
+  else if (id === "live") player.goLive();
+  else if (state.engine !== "hls") return;
+  else if (id === "quality") player.setQuality(nextQuality(state));
+  else player.setLowLatency(!state.lowLatency);
 };
 
 const renderInfo = (channel: Pick<Channel, "username" | "avatarUrl" | "stream">): void => {
@@ -134,10 +161,16 @@ const refreshWatch = async (): Promise<void> => {
   if (watching() === slug) apply(slug, result); // ignore responses for a channel we've left
 };
 
-const player = createPlayer(watch.video, () => {
-  playing = null;
-  showStatus("Stream interrupted. Reconnecting…");
-  scheduleRetry();
+const prefs = prefsStore(() => localStorage);
+const player = createPlayer(watch.video, {
+  onFatal: () => {
+    playing = null;
+    showStatus("Stream interrupted. Reconnecting…");
+    scheduleRetry();
+  },
+  onChange: renderOverlayControls,
+  prefs: prefs.load(),
+  onPrefs: prefs.save,
 });
 
 const openWatch = (slug: string, queue: readonly string[]): void => {
@@ -149,6 +182,7 @@ const openWatch = (slug: string, queue: readonly string[]): void => {
   renderInfo({ username: slug, avatarUrl: null, stream: null });
   showStatus("Loading…");
   timers.poll = window.setInterval(() => void refreshWatch(), POLL_MS);
+  timers.tick = window.setInterval(() => overlayOpen() && renderOverlayControls(), TICK_MS);
   void refreshWatch();
 };
 
@@ -165,6 +199,14 @@ const onWatchKey = (action: Action): void => {
       return openHome();
     case "playPause":
       player.togglePause();
+      return showInfo();
+    // The first press only reveals the overlay, so OK never acts on a control you can't see.
+    case "left":
+    case "right":
+      if (overlayOpen()) controlFocus = moveControlFocus(controlItems(player.state()), controlFocus, action === "left" ? -1 : 1);
+      return showInfo();
+    case "enter":
+      if (overlayOpen()) activate(controlFocus);
       return showInfo();
     case "next":
       return switchChannel(1);
@@ -308,6 +350,13 @@ home.root.addEventListener("click", (e) => {
   const node = e.target instanceof Element ? e.target.closest<HTMLElement>(".card") : null;
   if (node) openCard(node);
   else if (e.target === home.input) setTyping(true);
+});
+watch.controls.addEventListener("click", (e) => {
+  const id = e.target instanceof HTMLElement ? e.target.dataset.control : undefined;
+  if (!id) return;
+  controlFocus = id as ControlId; // only rendered from ControlId values
+  activate(controlFocus);
+  showInfo();
 });
 $("search").addEventListener("submit", (e) => {
   e.preventDefault();

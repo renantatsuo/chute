@@ -128,15 +128,27 @@ h2 { margin: 44px 0 20px; font-size: 32px; font-weight: 700; }
 .info {
   position: absolute;
   left: 0; right: 0; bottom: 0;
-  display: flex;
-  align-items: center;
   padding: 120px 96px 60px;
   background: linear-gradient(transparent, #000e);
   opacity: 0;
   transition: opacity 0.3s;
 }
 .info.visible { opacity: 1; }
+.info-main { display: flex; align-items: center; }
 .info .avatar { width: 96px; height: 96px; margin-right: 28px; }
 .info strong { color: var(--accent); font-size: 28px; }
 .info h1 { margin: 6px 0; font-size: 40px; font-weight: 700; }
 .info p { margin: 0; color: var(--muted); font-size: 26px; }
+
+.controls { display: flex; margin-top: 36px; }
+.control {
+  margin-right: 20px;
+  padding: 14px 30px;
+  border: 3px solid transparent;
+  border-radius: 40px;
+  background: #ffffff1f;
+  color: var(--text);
+  font-size: 26px;
+  white-space: nowrap;
+}
+.control.focused { border-color: var(--accent); background: #ffffff38; }

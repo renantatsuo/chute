@@ -8,12 +8,14 @@ A small Tizen web app: browse **Live now** (top channels in your TV's language) 
 
 | Remote key | Home | Watching |
 | --- | --- | --- |
-| Arrows | Move between channels / search | Show stream info |
-| OK | Watch / start typing in search | Show stream info |
+| Arrows | Move between channels / search | Show the overlay; then ◀ ▶ pick a control |
+| OK | Watch / start typing in search | Show the overlay; then use the focused control |
 | Back | Exit app | Back to home |
 | CH ▲ / CH ▼ | — | Next / previous channel in the row you came from |
 | Play / Pause | — | Pause / resume |
 | Red | Remove from Your channels | — |
+
+The watch overlay has **Pause/Play**, **LIVE** (shows the delay; jumps back to live when you've fallen behind), **Quality** (OK cycles Auto → 1080p60 → … → Auto) and **Low latency** (on/off). Quality and low-latency choices are remembered.
 
 Works on Tizen 4.0+ (2018 and newer Samsung TVs). Tested on a Samsung S92D (2024, Tizen 9.0).
 
@@ -60,3 +62,9 @@ Use the arrow keys, Enter, Esc (Back), Page Up/Down (CH ▲/▼), Space (Play/Pa
 ## Web viewer
 
 `bun run dev`, then open `http://localhost:3000/<channel>`.
+
+The player bar has play/pause, mute/volume, a **LIVE** button with the current delay (click to catch up), a **Low latency** switch, a **quality** menu and full screen. Shortcuts: `Space`/`K` play/pause, `M` mute, `F` full screen. Quality and low-latency choices are remembered per browser.
+
+### Low-latency mode
+
+On by default. It aims for **3s** behind the live edge (vs **12s** with it off) and plays at up to 1.5× to catch up after a stall or a pause. It's a little more likely to rebuffer on a slow connection; turn it off if that happens. Resuming after a long pause always rejoins live.

@@ -1,5 +1,6 @@
 import { formatViewers } from "../client/format";
 import type { Channel } from "../shared/types";
+import type { ControlId, ControlItem } from "./controls";
 
 /** What a channel card needs; both `Channel` and `LiveChannel` fit. */
 export type CardData = Pick<Channel, "slug" | "username" | "avatarUrl" | "stream"> & { thumbnailUrl?: string | null };
@@ -52,4 +53,16 @@ export const renderRow = (container: HTMLElement, items: readonly CardData[], se
 
 export const setBackdrop = (node: HTMLElement, image: string | null): void => {
   node.style.backgroundImage = image ? `linear-gradient(#000b, #000b), ${cssUrl(image)}` : "";
+};
+
+/** The watch overlay's control row; `data-control` lets pointer remotes click them. */
+export const renderControls = (container: HTMLElement, items: readonly ControlItem[], focused: ControlId): void => {
+  container.textContent = "";
+  container.append(
+    ...items.map((item) => {
+      const node = el("div", `control${item.id === focused ? " focused" : ""}`, item.label);
+      node.dataset.control = item.id;
+      return node;
+    }),
+  );
 };

@@ -1,7 +1,7 @@
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import type { LiveStream } from "../shared/types";
-import { $, card, describe as describeStream, renderRow, setBackdrop, type CardData } from "./ui";
+import { $, card, describe as describeStream, renderControls, renderRow, setBackdrop, type CardData } from "./ui";
 
 beforeAll(() => GlobalRegistrator.register());
 afterAll(() => GlobalRegistrator.unregister());
@@ -84,5 +84,23 @@ describe("setBackdrop", () => {
     expect(node.style.backgroundImage).toContain("https://example.com/a.webp");
     setBackdrop(node, null);
     expect(node.style.backgroundImage).toBe("");
+  });
+});
+
+describe("renderControls", () => {
+  test("renders items in order with the focused one marked", () => {
+    const container = document.createElement("div");
+    container.textContent = "stale";
+    renderControls(
+      container,
+      [
+        { id: "playPause", label: "Pause" },
+        { id: "quality", label: "Quality: Auto" },
+      ],
+      "quality",
+    );
+    expect(texts(container, ".control")).toEqual(["Pause", "Quality: Auto"]);
+    expect(Array.from(container.children, (n) => (n as HTMLElement).dataset.control)).toEqual(["playPause", "quality"]);
+    expect(texts(container, ".focused")).toEqual(["Quality: Auto"]);
   });
 });
