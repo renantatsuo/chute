@@ -23,7 +23,7 @@ let currentSource: string | null = null;
 
 const showOverlay = (message: string, background?: string | null): void => {
   overlay.textContent = message;
-  overlay.style.backgroundImage = background ? `linear-gradient(#000a, #000a), url("${background}")` : "";
+  overlay.style.backgroundImage = background ? `linear-gradient(#000a, #000a), url("${background.replace(/"/g, "%22")}")` : "";
   overlay.hidden = false;
 };
 

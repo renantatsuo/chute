@@ -1,0 +1,42 @@
+# Push a tag like v0.2.0 (matching package.json's version) to publish a release with
+# standalone server binaries and the unsigned TV app.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - run: bun test
+
+      - name: Check tag matches package.json
+        run: test "v$(jq -r .version package.json)" = "$GITHUB_REF_NAME"
+
+      - name: Build server binaries
+        run: |
+          mkdir -p release
+          for target in linux-x64 linux-arm64 darwin-x64 darwin-arm64 windows-x64; do
+            ext=""; [[ $target == windows-* ]] && ext=".exe"
+            bun build --compile --production --target="bun-$target" src/server/index.ts --outfile "release/chute-$target$ext"
+          done
+
+      - name: Build TV app (unsigned)
+        run: |
+          bun run tv:build
+          (cd dist/tizen && zip -r ../../release/chute-tizen.zip .)
+
+      - name: Publish release
+        run: gh release create "$GITHUB_REF_NAME" release/* --generate-notes --verify-tag
+        env:
+          GH_TOKEN: ${{ github.token }}

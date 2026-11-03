@@ -1,21 +1,29 @@
 {
   "name": "chute",
+  "version": "0.1.0",
+  "description": "Unofficial Kick live viewer for the browser and Samsung (Tizen) TVs",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/renantatsuo/chute.git"
+  },
   "type": "module",
   "private": true,
+  "packageManager": "bun@1.4.4",
   "scripts": {
     "dev": "bun --hot src/server/index.ts",
     "start": "NODE_ENV=production bun src/server/index.ts",
+    "build": "bun build --compile --production src/server/index.ts --outfile dist/chute",
     "test": "bun test",
     "typecheck": "bun check",
     "tv:build": "bun scripts/build-tv.ts",
-    "tv:package": "bun scripts/build-tv.ts --package"
+    "tv:package": "bun scripts/build-tv.ts --package",
+    "tv:install": "bun scripts/build-tv.ts --install"
   },
   "devDependencies": {
     "@happy-dom/global-registrator": "^21.0.4",
-    "@types/bun": "latest"
-  },
-  "peerDependencies": {
-    "typescript": "^7"
+    "@types/bun": "^1.4.4",
+    "typescript": "^7.0.2"
   },
   "dependencies": {
     "hls.js": "^1.7.4"

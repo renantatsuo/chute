@@ -1,0 +1,51 @@
+name: Bug report
+description: Something doesn't work in the web viewer or the TV app
+labels: [bug]
+body:
+  - type: dropdown
+    id: app
+    attributes:
+      label: Which app?
+      options:
+        - Samsung TV app
+        - Web viewer
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what you saw instead (including any on-screen message).
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: chute version or commit
+      placeholder: v0.1.0 / 1739c73
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: TV model and Tizen version, or browser and OS
+      placeholder: Samsung QN65S92D, Tizen 9.0 / Chrome 130 on macOS
+  - type: dropdown
+    id: source
+    attributes:
+      label: TV data source
+      description: Only for the TV app.
+      options:
+        - Direct (default build)
+        - Through a chute server (CHUTE_SERVER)
+  - type: input
+    id: channel
+    attributes:
+      label: Channel(s) affected
+      description: Optional. Some channels are restricted by Kick and can't be played.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Server logs
+      description: Optional. Output of the chute server, if you run one.
+      render: text
